@@ -20,7 +20,7 @@ so that inference does not rest on the conventional OLS variance formula."><meta
     
     <a class="navbar-brand me-2" href="../index.html">bootmakr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0.9000</small>
 
     
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -116,7 +116,10 @@ so that inference does not rest on the conventional OLS variance formula.</p>
 <span>  progress <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  dots <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  converge <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  fix_benchmark <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  twoway_crit <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"normal"</span>, <span class="st">"t"</span><span class="op">)</span>,</span>
+<span>  semiweights <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -200,13 +203,27 @@ two-way cluster bootstrap using the Cameron, Gelbach &amp; Miller (2011)
 subtractive variance estimator: three bootstraps are run (on each
 dimension and on their intersection) and combined as
 <code>V = V_G + V_H - V_(G n H)</code>. CIs and p-values for the two-way case
-use a normal approximation <code>estimate +/- z * SE</code>. Two-way clustering
+use a normal approximation <code>estimate +/- z * SE</code>, or a t distribution
+with <code>twoway_crit = "t"</code>. Two-way clustering
 is incompatible with <code>strata</code>.</p></dd>
 
 
 <dt>strata, weights</dt>
 <dd><p>Column name or vector: strata for a stratified
-bootstrap, and regression weights.</p></dd>
+bootstrap, and regression weights. Weights are treated as fixed: each
+unit is resampled together with its weight, and the weights are not
+re-estimated within replications. They enter the outcome model and the
+treatment model that measures the benchmark's strength, so every
+partial R2 is a weighted one.
+<code>weights</code> may instead be a function that takes a data frame and returns
+one non-negative weight per row, for example inverse propensity score weights.
+It is called on the data and again on every resample, so that the weights are
+re-estimated within replications (Option 1 in Wainstein &amp; Hazlett, 2026). A
+resample on which the function fails counts as a failed replication. Unless
+<code>semiweights</code> is given, a benchmark is measured with the weights
+themselves; see <code>semiweights</code> for a benchmark covariate that enters the
+weights. A weight function together with a benchmark and no
+<code>semiweights</code> gives a warning.</p></dd>
 
 
 <dt>progress</dt>
@@ -229,6 +246,54 @@ replications onwards.</p></dd>
 <dt>verbose</dt>
 <dd><p>Logical; currently unused.</p></dd>
 
+
+<dt>fix_benchmark</dt>
+<dd><p>Logical. If <code>TRUE</code>, the partial R2 of the benchmark
+with the treatment and with the outcome are taken from the original fit in
+every replicate instead of being re-estimated there, so that the omitted
+variable has the same strength throughout. The table, the breakdown kd and
+<code>$boot_bench</code> then refer to that fixed strength. This is the bootstrap of
+Wainstein and Hazlett (2026), who hold the two partial R2 of the omitted
+variable fixed. It leaves out the uncertainty about how strong the benchmark
+is. Default <code>FALSE</code>.</p></dd>
+
+
+<dt>twoway_crit</dt>
+<dd><p>With two-way clustering, the reference distribution of the
+confidence interval, the p-value, the breakdown kd and the bootstrap
+robustness value: <code>"normal"</code> (the default, as in earlier versions) or
+<code>"t"</code>, a t distribution with <code>min(G, H) - 1</code> degrees of freedom,
+where <code>G</code> and <code>H</code> are the numbers of clusters in the two dimensions
+(Cameron, Gelbach &amp; Miller, 2011). Ignored otherwise.</p></dd>
+
+
+<dt>semiweights</dt>
+<dd><p>Optional semi-weights for the benchmark (Wainstein &amp;
+Hazlett, 2026): weights formed in the same way as <code>weights</code> but without
+the benchmark covariate. Weights that balance a covariate between treated and
+control units remove its association with the treatment, so that its weighted
+partial R2 with the treatment is close to zero and says little about how
+strongly a variable like it can confound. With <code>semiweights</code> that partial
+R2 is measured twice, with the weights (<code>R2w</code>) and with the semi-weights
+(<code>R2s</code>), and the bound on the omitted variable is that of Wainstein and
+Hazlett (their equations 25 and 26), which starts from
+<code>r2dz.x = kd * R2s / (1 - R2w)</code>. <code>kd</code> then compares the omitted
+variable under the weights with the benchmark under the semi-weights. This is
+their definition and not that of Cinelli and Hazlett (2020); the two coincide,
+and the bound is sensemakr's, when the semi-weights equal the weights. The
+outcome side is measured with the weights throughout. Supply the semi-weights
+in the same form as <code>weights</code>: a column name or a vector, resampled with
+the units, when <code>weights</code> is one; a function of the data, called again on
+every resample, when <code>weights</code> is a function. With several
+<code>benchmark_covariates</code> give a list with one entry per covariate, each
+formed without that covariate; <code>gbenchmark_covariates</code> takes one entry,
+formed without the whole group. A resample on which a semi-weight function
+fails counts as a failed replication. Default <code>NULL</code>: the benchmark is
+measured with the weights. With a weight function this default gives a
+warning, because estimated weights usually depend on the covariates; if yours
+do not depend on the benchmark, pass the weight function as
+<code>semiweights</code> too, which gives the same results without the warning.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -244,7 +309,9 @@ on, and its <code>impact</code>.</p></dd>
 <dt><code>benchmark_strength</code></dt>
 <dd><p>list with <code>$observed</code> (partial
 R2 of the benchmark with treatment and outcome, and their square
-roots), <code>$implied</code> (sensemakr's bound on the omitted variable
+roots; with <code>semiweights</code> also <code>r2dxj.x_semi</code>, the
+partial R2 with the treatment under the semi-weights),
+<code>$implied</code> (sensemakr's bound on the omitted variable
 at each <code>kd</code>/<code>ky</code>: <code>r2dz.x</code>, <code>r2yz.dx</code>, their
 square roots <code>r_dz.x</code>, <code>r_yz.dx</code>, the partial correlation
 with the outcome given the covariates only, <code>r_yz.x</code>, and the
@@ -257,6 +324,55 @@ covariates, used in that recursion).</p></dd>
 estimate, one column per <code>kd</code> (a list of three such matrices
 with two-way clustering).</p></dd>
 
+<dt><code>breakdown</code></dt>
+<dd><p>list with the breakdown kd of the benchmark the table
+refers to: <code>kd</code> (bootstrap), <code>kd_conventional</code> (conventional
+standard error, with a t critical value that has one degree of freedom fewer
+than the fit, as the regression with the omitted variable has; the interval
+<code><a href="https://rdrr.io/pkg/sensemakr/man/ovb_bounds.html" class="external-link">sensemakr::ovb_bounds()</a></code> prints takes the degrees of freedom of the fit
+and reaches zero at a kd that differs in the sixth or seventh digit),
+<code>kd_limit</code> (the largest kd the benchmark allows in the original fit),
+<code>benchmark</code>, <code>n_used</code> and <code>n_reps</code> (replicates
+with a bound at the reported value, and replicates with a benchmark at all),
+and a <code>note</code> where one applies.</p></dd>
+
+<dt><code>boot_bench</code></dt>
+<dd><p>matrix with the partial R2 of that benchmark with the
+treatment (<code>r2dxj.x</code>) and with the outcome (<code>r2yxj.dx</code>) in every
+replicate (a list of three such matrices with two-way clustering); <code>NA</code>
+without a benchmark. With <code>semiweights</code> a third column,
+<code>r2dxj.x_semi</code>, holds the partial R2 with the treatment under the
+semi-weights.</p></dd>
+
+<dt><code>robustness</code></dt>
+<dd><p>list with the robustness values of the
+treatment coefficient: <code>rv_q</code> and <code>rv_qa</code> from
+<code>sensemakr</code> (the latter at <code>alpha</code>, with the
+conventional standard error) and <code>rv_qa_boot</code>, the bootstrap
+robustness value; also <code>n_used</code>, the number of replicates it
+is based on, and a <code>note</code> when it is not available.</p></dd>
+
+<dt><code>boot_base</code></dt>
+<dd><p>matrix with the unadjusted treatment
+coefficient (<code>estimate</code>) and its <code>scale</code>, the standard
+error times the square root of the residual degrees of freedom, in
+every replicate (a list of three such matrices with two-way
+clustering). The adjusted estimate for any strength of the omitted
+variable can be computed from these two columns.</p></dd>
+
+<dt><code>se_compare</code></dt>
+<dd><p>list with <code>$table</code>, one row per <code>kd</code> with
+the standard errors of the adjusted estimate (<code>bootstrap</code>,
+<code>bootstrap_fixed</code>, <code>conventional</code>, <code>robust</code>),
+<code>$unadjusted</code> (conventional and robust standard error of the treatment
+coefficient), <code>$robust_type</code> and a <code>note</code> where one applies.</p></dd>
+
+<dt><code>se_ratio</code></dt>
+<dd><p>list with <code>omega</code>, the ratio of the robust to the
+conventional standard error of the treatment coefficient, <code>$benchmarks</code>
+(the ratio without each benchmark and the <code>change</code> when it is restored)
+and <code>cap</code>.</p></dd>
+
 <dt><code>convergence</code></dt>
 <dd><p>convergence diagnostics, if requested.</p></dd>
 
@@ -267,7 +383,10 @@ failed, and number of clusters.</p></dd>
 
 <dt><code>sensemakr_orig</code></dt>
 <dd><p>the <code>sensemakr</code> object of the
-original fit.</p></dd>
+original fit. With <code>weights</code> its benchmark bounds can differ
+from those in <code>results</code>: <code>sensemakr</code> (checked in version
+0.1.5) measures the benchmark's association with the treatment
+without the weights.</p></dd>
 
 
 </dl><p>Use <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> for the results table and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> for the
@@ -303,6 +422,98 @@ estimate away from zero (towards zero when <code>reduce = FALSE</code>). All of
 these are functions of the data alone. No standard error enters them, so
 they do not depend on the variance estimator, and none of them is a
 threshold. They are stored in <code>$benchmark_strength</code>.</p>
+<p>The print method then reports the <strong>breakdown kd</strong>: the smallest
+<code>kd</code>, with <code>ky = kd</code>, at which the estimate is no longer significant
+at <code>alpha</code>, for the benchmark the table of adjusted estimates refers to.
+Two numbers are given. The first is judged by the conventional confidence
+interval of the adjusted estimate: sensemakr's adjusted estimate and adjusted
+standard error, with a t critical value that has one degree of freedom fewer
+than the fit (see <code>$breakdown</code> below). The second is judged by the bootstrap test of the table:
+running <code>bootmakr()</code> with the same <code>seed</code> and a <code>kd</code> marginally
+below that value returns a p-value below <code>alpha</code>, and marginally above it
+a p-value of at least <code>alpha</code>. It is computed without refitting, from the
+coefficient, its scale and the benchmark's two partial R2 in every replicate
+(<code>$boot_base</code> and <code>$boot_bench</code>), and it does not depend on the
+<code>kd</code> of the call. sensemakr's bound exists only up to a largest
+<code>kd</code>, at which the implied partial R2 of the omitted variable with the
+treatment reaches one. That limit is printed. It differs between replicates,
+and a replicate beyond its own limit is left out, as it is in the table; a
+note says how many are left out at the reported value. A benchmark that is
+strongly related to the treatment has a low limit, and close to the limit the
+bias grows without bound, so a breakdown kd near the limit reflects the limit
+more than the estimate. With <code>weights</code> both numbers use the weighted
+partial R2 of the benchmark, and with <code>semiweights</code> the bound of
+Wainstein and Hazlett (2026), whose limit is <code>(1 - R2w) / R2s</code>. The
+breakdown kd is available for <code>reduce = TRUE</code> and when the table reports
+a benchmark rather than a manual R2. It is stored in <code>$breakdown</code>.</p>
+<p>The print method also reports the <strong>robustness value</strong> of the
+treatment coefficient, which needs no benchmark: the strength an omitted
+variable must have, as a partial R2 with the treatment and with the
+outcome alike, to overturn the result. Three numbers are given. The
+first two are <code>sensemakr</code>'s: the strength that brings the adjusted
+estimate to zero, and the strength at which the adjusted estimate is no
+longer significant at <code>alpha</code> when judged with the conventional OLS
+standard error. The third is the bootstrap counterpart of the second:
+the smallest strength at which the bootstrap test used for the table of
+adjusted estimates stops rejecting.
+Running <code>bootmakr()</code> with the same <code>seed</code> and with <code>r2dz.x</code> and
+<code>r2yz.dx</code> both set marginally above that value returns a p-value of at
+least <code>alpha</code>; marginally below it, a p-value below <code>alpha</code>. As in
+the table, the omitted variable is taken to pull the coefficient of each
+replicate towards zero, whatever its sign in that replicate. When many
+replicates have a coefficient of the opposite sign to the estimate, as with a
+weak effect, this convention raises the bootstrap value, and a bootstrap value
+above <code>sensemakr</code>'s should then not be read as greater robustness.
+It is
+computed from the coefficient and the residual scale of every replicate,
+without refitting, uses every replicate in which the regression could be
+fitted, and is available for <code>q = 1</code> and <code>reduce = TRUE</code>. It
+carries the same notion of uncertainty as the table: the sampling
+variability of the adjusted estimate for an omitted variable of given
+strength. It is not a statement about the robust standard error that the
+regression including the omitted variable would have had. The three
+numbers are stored in <code>$robustness</code>.</p>
+<p>The breakdown kd and the bootstrap robustness value are set by the tail of the
+bootstrap distribution: with <code>alpha = 0.05</code>, by the 2.5 percent of
+replicates closest to zero. They therefore need more replications than a
+standard error does. Use 1,000 or more, and expect them still to differ by a
+few percent from one seed to the next. The sign convention described for the
+robustness value applies to the breakdown kd as well, so with a weak effect
+the bootstrap value can exceed the conventional one for that reason alone.</p>
+<p>After the robustness values the print method sets the <strong>standard errors
+of the adjusted estimate</strong> side by side, one row per <code>kd</code>. The first is
+the bootstrap standard error of the table. The second, shown when a benchmark
+is re-estimated in every replicate, is the bootstrap standard error with the
+strength of the omitted variable held at its value in the original fit. It is
+computed from the same replicates, and the difference between the two is the
+part of the uncertainty that comes from estimating the benchmark. The third is
+<code>sensemakr</code>'s adjusted standard error, which rests on the conventional
+OLS standard error. The fourth is the closed form of Wainstein and Hazlett
+(2026): the robust standard error of the original fit multiplied by
+<code>sqrt((1 - r2yz.dx) / (1 - r2dz.x))</code>, with one more regressor in its
+finite-sample correction. The robust standard error is HC1 without clusters,
+CR1 with one cluster variable and, as an extension made here, the Cameron,
+Gelbach and Miller combination of CR1 variances with two; strata are ignored.
+The finite-sample corrections of the variance are <code>n / (n - k)</code> for HC1
+and <code>G / (G - 1) * (n - 1) / (n - k)</code> for CR1, with <code>n</code> the number
+of observations with a positive weight, <code>G</code> the number of clusters and
+<code>k</code> the number of regressors, which for the adjusted standard error
+includes the omitted variable (equation 58 of Wainstein and Hazlett, 2026).
+The closed form assumes that the omitted variable shrinks every residual of
+the outcome and of the treatment by the same proportion, and Acedanski (2026)
+shows that an omitted variable can move a robust standard error by much more
+than that. The last two standard errors refer to the regression that would
+include the omitted variable. The bootstrap refers to the sampling variability
+of the adjusted estimate, so the columns answer different questions and need
+not agree. They are stored in <code>$se_compare</code>.</p>
+<p>The print method ends with the <strong>ratio of the robust to the conventional
+standard error</strong> of the treatment coefficient in the unadjusted regression, and
+with the change in that ratio when each benchmark covariate is taken out of
+the regression and put back (Acedanski, 2026, Section 6.2). A ratio away from
+one means that robust and conventional inference already differ before any
+omitted variable is considered. The change is a yardstick for how far one more
+covariate might move the ratio. Both are stored in <code>$se_ratio</code>, whose
+<code>cap</code> is the ratio plus the largest positive change.</p>
 <p>The bootstrap procedure follows Cinelli, Ferwerda and Hazlett (2024,
 Appendix C); Lonati and Wulff (2026) show why it is needed when the
 regression calls for robust standard errors.</p>
@@ -322,6 +533,10 @@ analysis tools for OLS in R and Stata. <em>Observational Studies</em>,
 robust standard errors (and what to do instead). <em>Academy of
 Management Proceedings</em>, 2026(1).
 <a href="https://doi.org/10.5465/AMPROC.2026.247bp" class="external-link">doi:10.5465/AMPROC.2026.247bp</a></p>
+<p>Wainstein, L., &amp; Hazlett, C. (2026). Sensitivity of weighted least squares
+estimators to omitted variables. arXiv:2508.02954.</p>
+<p>Acedanski, J. (2026). Robustness values with sandwich standard errors. Working
+paper, SSRN 7639842.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -369,6 +584,39 @@ Management Proceedings</em>, 2026(1).
 <span class="r-out co"><span class="r-pr">#&gt;</span>  covariates only, i.e. the scale of the ITCV; signed so that the omitted variable</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  biases the estimate away from zero. Descriptive only: independent of the variance</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  estimator, and not a threshold.)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Breakdown kd (smallest kd at which the estimate is not significant at 5%;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  benchmark: c, ky = kd):</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Conventional SE  1.9117</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Bootstrap        1.2847</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (largest kd this benchmark allows: 5.98)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Robustness value (omitted variable equally strong with treatment and outcome):</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Adjusted estimate = 0                               0.3680</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Not significant at 5%, conventional SE (sensemakr)  0.3507</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Not significant at 5%, bootstrap                    0.3090</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (partial R2 of the omitted variable with the treatment and with the outcome;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  bootstrap: smallest strength at which the bootstrap p-value reaches alpha)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Standard errors of the adjusted estimate (closed form: CR1 by firm):</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Bootstrap Benchmark fixed Conventional Closed-form</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> x  0.073892        0.037807     0.013317    0.039737</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (Bootstrap: as in the table above. Benchmark fixed: the bootstrap with the</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> strength of the omitted variable held at its value in the original fit,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> computed from the same replicates. Conventional: sensemakr's adjusted</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> standard error. Closed-form: the robust standard error of the original fit,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> rescaled as in Wainstein and Hazlett (2026) on the assumption that the</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> omitted variable shrinks every residual by the same proportion. The last two</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> refer to the regression that would include the omitted variable, the</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> bootstrap to the sampling variability of the adjusted estimate.)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Robust-to-conventional ratio of the standard error of x (CR1 by firm): 2.9839</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   without c: 2.8746 (change when it is restored: +0.1093)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (Unadjusted regression. A ratio away from one means that robust and</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> conventional inference already differ before any omitted variable is</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> considered. The change shows how far restoring an observed covariate moves</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> the ratio, a yardstick for what an omitted variable might do; see Acedanski,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2026.)</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># The strength of the benchmark and of the omitted variable it implies,</span></span></span>
 <span class="r-in"><span><span class="co"># with the impact of the latter on the scale of the ITCV</span></span></span>

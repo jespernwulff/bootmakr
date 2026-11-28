@@ -10,7 +10,7 @@
     
     <a class="navbar-brand me-2" href="../index.html">bootmakr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0.9000</small>
 
     
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,7 +79,11 @@
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="co"># S3 method for bootmakr</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"kd_sweep"</span>, <span class="st">"convergence"</span>, <span class="st">"histogram"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"kd_sweep"</span>, <span class="st">"convergence"</span>, <span class="st">"histogram"</span>, <span class="st">"contour"</span><span class="op">)</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -106,6 +110,16 @@ replications (requires <code>converge</code> in the call to
 <dd><p>the bootstrap distribution of the adjusted
 estimate with the original estimate marked.</p></dd>
 
+<dt><code>"contour"</code></dt>
+<dd><p>contours, over the two partial R2 of the omitted
+variable, of the limit of the bootstrap confidence interval that lies nearer
+zero, computed from the stored replicates with that strength held fixed across
+replicates. The dashed line marks where the bootstrap test stops rejecting; on
+the diagonal it passes through the bootstrap robustness value. The benchmark
+of the table is marked, but when the benchmark is re-estimated in every
+replicate the interval in the table differs from the one drawn here (see
+<code>fix_benchmark</code> in <code><a href="bootmakr.html">bootmakr</a></code>). Not chosen by <code>"auto"</code>.</p></dd>
+
 <dt><code>"auto"</code></dt>
 <dd><p>(default) <code>"convergence"</code> if diagnostics
 are available, otherwise <code>"kd_sweep"</code> if several <code>kd</code>
@@ -117,7 +131,10 @@ values were used, otherwise <code>"histogram"</code>.</p></dd>
 
 <dt>...</dt>
 <dd><p>Further arguments; for <code>type = "histogram"</code>,
-<code>kd_idx</code> selects which <code>kd</code> value to show (default 1).</p></dd>
+<code>kd_idx</code> selects which <code>kd</code> value to show (default 1);
+for <code>type = "contour"</code>, <code>value</code> (<code>"ci"</code>, the default,
+<code>"estimate"</code> or <code>"pvalue"</code>), <code>lim</code> and <code>lim.y</code> (upper ends
+of the two axes), <code>grid</code> and <code>nlevels</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
