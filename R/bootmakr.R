@@ -43,8 +43,10 @@
 #' \code{kd}, with \code{ky = kd}, at which the estimate is no longer
 #' significant at \code{alpha}, for the benchmark the table of adjusted
 #' estimates refers to. Two numbers are given. The first is judged by the
-#' confidence interval that \code{sensemakr::ovb_bounds()} reports, which
-#' rests on the conventional OLS standard error. The second is judged by the
+#' conventional confidence interval of the adjusted estimate: sensemakr's
+#' adjusted estimate and adjusted standard error, with a t critical value
+#' that has one degree of freedom fewer than the fit (see
+#' \code{$breakdown} below). The second is judged by the
 #' bootstrap test of the table: running \code{bootmakr()} with the same
 #' \code{seed} and a \code{kd} marginally below that value returns a p-value
 #' below \code{alpha}, and marginally above it a p-value of at least
@@ -276,8 +278,13 @@
 #'       with two-way clustering).}
 #'     \item{\code{breakdown}}{list with the breakdown kd of the benchmark
 #'       the table refers to: \code{kd} (bootstrap), \code{kd_conventional}
-#'       (conventional standard error), \code{kd_limit} (the largest kd the
-#'       benchmark allows in the original fit), \code{benchmark},
+#'       (conventional standard error, with a t critical value that has one
+#'       degree of freedom fewer than the fit, as the regression with the
+#'       omitted variable has; the interval \code{sensemakr::ovb_bounds()}
+#'       prints takes the degrees of freedom of the fit and reaches zero at
+#'       a kd that differs in the sixth or seventh digit), \code{kd_limit}
+#'       (the largest kd the benchmark allows in the original fit),
+#'       \code{benchmark},
 #'       \code{n_used} and \code{n_reps} (replicates with a bound at the
 #'       reported value, and replicates with a benchmark at all), and a
 #'       \code{note} where one applies.}
@@ -1688,21 +1695,34 @@ utils::globalVariables(".bootmakr_w")
 }
 
 #' Breakdown kd under the conventional standard error: the smallest kd at
-#' which the confidence interval that sensemakr::ovb_bounds() reports for
-#' the adjusted estimate (adjusted_se, t critical value with the residual
-#' degrees of freedom) includes zero. The adjusted standard error shrinks as
-#' r2yz.dx grows, so the t-statistic need not be monotone in kd; the first
-#' crossing is taken.
+#' which the conventional confidence interval of the adjusted estimate
+#' includes zero. The interval is sensemakr's adjusted estimate plus and
+#' minus sensemakr's adjusted_se times a t critical value with dof - 1
+#' degrees of freedom, dof being the residual degrees of freedom of the
+#' fit: the regression that includes the omitted variable has one fewer,
+#' adjusted_se already carries the factor sqrt(dof / (dof - 1)), and
+#' sensemakr::robustness_value() takes dof - 1 as well, as does sensemakr
+#' for Stata in its interval. The interval that sensemakr::ovb_bounds()
+#' prints takes dof instead, so it reaches zero at a kd that differs from
+#' this one in the sixth or seventh digit. The adjusted standard error
+#' shrinks as r2yz.dx grows, so the t-statistic need not be monotone in kd;
+#' the first crossing is taken. Where r2yz.dx has been set to 1 the adjusted
+#' standard error is zero: the estimate then counts as significant until it
+#' has reached zero, and the kd at which it does is returned. "Has reached
+#' zero" is tested as at or beyond zero, not as exactly zero, because the kd
+#' of the crossing is only known to the last digit and whether the adjusted
+#' estimate is exactly zero there is an accident of rounding.
 #' @noRd
 .breakdown_conventional <- function(obs, obs_bench, dof, alpha) {
   upper <- .kd_zero(obs[[1]], obs[[2]], obs_bench[1], obs_bench[2], obs_bench[3])
-  if (!is.finite(upper) || !is.finite(dof) || dof < 2) return(NA_real_)
-  t_crit <- stats::qt(1 - alpha / 2, df = dof)
+  if (!is.finite(upper) || !is.finite(dof) || dof < 3) return(NA_real_)
+  t_crit <- stats::qt(1 - alpha / 2, df = dof - 1)
   h <- function(k) {
     b  <- .bound_at(obs_bench[1], obs_bench[2], k, obs_bench[3])
     se <- sqrt((1 - b$r2yz.dx) / (1 - b$r2dz.x)) * obs[[2]] / sqrt(dof) * sqrt(dof / (dof - 1))
     a  <- .adj_kd(obs[[1]], obs[[2]], obs_bench[1], obs_bench[2], k, obs_bench[3])
-    if (!is.finite(se) || se <= 0) return(if (isTRUE(a == 0)) -t_crit else Inf)
+    if (!is.finite(se) || se <= 0)
+      return(if (isTRUE(sign(obs[[1]]) * a <= 0)) -t_crit else Inf)
     abs(a) / se - t_crit
   }
   .first_crossing(h, upper)

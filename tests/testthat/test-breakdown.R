@@ -59,17 +59,47 @@ test_that("the breakdown block is complete and the bootstrap p-value reaches alp
   expect_equal(sweep$breakdown$kd, bd$kd, tolerance = 1e-12)
 })
 
-test_that("the conventional breakdown kd is where sensemakr's interval reaches zero", {
+test_that("the conventional breakdown kd is where the interval with dof - 1 reaches zero", {
   skip_helper()
   f   <- peacefactor ~ directlyharmed + age + pastvoted + female
   out <- bootmakr(f, data = darfur_data, treat = "directlyharmed",
                   benchmark_covariates = "female", reps = 30, seed = 1, progress = FALSE)
   kc  <- out$breakdown$kd_conventional
-  ob  <- sensemakr::ovb_bounds(lm(f, data = darfur_data), treatment = "directlyharmed",
+  fit <- lm(f, data = darfur_data)
+  ob  <- sensemakr::ovb_bounds(fit, treatment = "directlyharmed",
                                benchmark_covariates = "female",
                                kd = kc * c(0.5, 0.99, 1 - 1e-7, 1 + 1e-7))
-  outside <- ob$adjusted_lower_CI * ob$adjusted_upper_CI > 0
+  # sensemakr's adjusted estimate and adjusted standard error, and a t
+  # critical value with one degree of freedom fewer than the fit
+  half    <- qt(0.975, df = fit$df.residual - 1) * ob$adjusted_se
+  outside <- (ob$adjusted_estimate - half) * (ob$adjusted_estimate + half) > 0
   expect_identical(outside, c(TRUE, TRUE, TRUE, FALSE))
+  # the interval sensemakr prints takes the degrees of freedom of the fit,
+  # is a little narrower, and still excludes zero just above that kd
+  expect_gt(ob$adjusted_lower_CI[4] * ob$adjusted_upper_CI[4], 0)
+})
+
+test_that("where r2yz.dx is set to 1 the conventional breakdown kd is where the estimate reaches zero", {
+  skip_helper()
+  # a benchmark strongly related to the outcome and weakly to the treatment:
+  # the implied r2yz.dx exceeds 1 at a kd far below the one at which the
+  # adjusted estimate reaches zero, and from there the conventional
+  # standard error is zero
+  set.seed(20261128)
+  d <- firms
+  d$zb <- rnorm(nrow(d)) + 0.15 * d$x
+  d$y3 <- 0.60 * d$x + d$zb + 1.2 * rnorm(nrow(d))
+  out <- suppressWarnings(bootmakr(y3 ~ x + zb, data = d, treat = "x",
+                                   benchmark_covariates = "zb", reps = 30, seed = 1,
+                                   progress = FALSE))
+  kc <- out$breakdown$kd_conventional
+  expect_true(is.finite(kc))
+  ob <- suppressWarnings(sensemakr::ovb_bounds(lm(y3 ~ x + zb, data = d), treatment = "x",
+                                               benchmark_covariates = "zb",
+                                               kd = kc * c(1 - 1e-6, 1 + 1e-6)))
+  expect_equal(ob$r2yz.dx, c(1, 1))
+  expect_gt(ob$adjusted_estimate[1], 0)
+  expect_lte(ob$adjusted_estimate[2], 0)
 })
 
 test_that("it works with weights, a grouped benchmark and clusters", {

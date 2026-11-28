@@ -3,6 +3,23 @@
 This version lives on the `experimental` branch. The released package on
 `master` is 0.4.0 and is not changed while the paper is under review.
 
+* Changed: the **conventional breakdown kd** (`$breakdown$kd_conventional`)
+  is judged with a t critical value that has one degree of freedom fewer
+  than the fit. The regression that includes the omitted variable has one
+  fewer residual degree of freedom, sensemakr's adjusted standard error
+  already carries the matching factor, and `sensemakr::robustness_value()`
+  and sensemakr for Stata use the same critical value. Until now the
+  critical value of the interval that `sensemakr::ovb_bounds()` prints was
+  used, which takes the degrees of freedom of the fit. The value moves in
+  the sixth or seventh digit and now agrees with the Stata command.
+
+* Fixed: where the implied `r2yz.dx` is set to 1, the conventional standard
+  error of the adjusted estimate is zero, and the conventional breakdown kd
+  is then the kd at which the adjusted estimate reaches zero. Whether that
+  kd or `NA` was returned depended on the adjusted estimate being exactly
+  zero at the end of the search, an accident of rounding. It is now
+  returned whenever the estimate is at or beyond zero there.
+
 * New argument `semiweights`: **semi-weights for the benchmark** (Wainstein
   and Hazlett, 2026). Weights that balance a covariate between treated and
   control units remove its association with the treatment, so under the
@@ -78,8 +95,10 @@ This version lives on the `experimental` branch. The released package on
 * New: the **breakdown kd**. After the benchmark-strength block `print()`
   reports the smallest `kd` (with `ky = kd`) at which the estimate is no
   longer significant at `alpha`, for the benchmark the table refers to:
-  once judged by `sensemakr`'s interval with the conventional standard
-  error, and once by the bootstrap test of the table. Running `bootmakr()`
+  once judged by the conventional interval, built from `sensemakr`'s
+  adjusted estimate and adjusted standard error (its critical value is
+  described in the first item above), and once by the bootstrap test of the
+  table. Running `bootmakr()`
   again with the same seed and a `kd` marginally below the bootstrap value
   gives a p-value below `alpha`, marginally above it a p-value of at least
   `alpha`. It is exact for the replicates drawn and needs no extra model

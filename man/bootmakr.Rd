@@ -184,8 +184,12 @@ estimate, one column per \code{kd} (a list of three such matrices
 with two-way clustering).}
 \item{\code{breakdown}}{list with the breakdown kd of the benchmark the table
 refers to: \code{kd} (bootstrap), \code{kd_conventional} (conventional
-standard error), \code{kd_limit} (the largest kd the benchmark allows in the
-original fit), \code{benchmark}, \code{n_used} and \code{n_reps} (replicates
+standard error, with a t critical value that has one degree of freedom fewer
+than the fit, as the regression with the omitted variable has; the interval
+\code{sensemakr::ovb_bounds()} prints takes the degrees of freedom of the fit
+and reaches zero at a kd that differs in the sixth or seventh digit),
+\code{kd_limit} (the largest kd the benchmark allows in the original fit),
+\code{benchmark}, \code{n_used} and \code{n_reps} (replicates
 with a bound at the reported value, and replicates with a benchmark at all),
 and a \code{note} where one applies.}
 \item{\code{boot_bench}}{matrix with the partial R2 of that benchmark with the
@@ -271,9 +275,10 @@ threshold. They are stored in \code{$benchmark_strength}.
 The print method then reports the \strong{breakdown kd}: the smallest
 \code{kd}, with \code{ky = kd}, at which the estimate is no longer significant
 at \code{alpha}, for the benchmark the table of adjusted estimates refers to.
-Two numbers are given. The first is judged by the confidence interval that
-\code{sensemakr::ovb_bounds()} reports, which rests on the conventional OLS
-standard error. The second is judged by the bootstrap test of the table:
+Two numbers are given. The first is judged by the conventional confidence
+interval of the adjusted estimate: sensemakr's adjusted estimate and adjusted
+standard error, with a t critical value that has one degree of freedom fewer
+than the fit (see \code{$breakdown} below). The second is judged by the bootstrap test of the table:
 running \code{bootmakr()} with the same \code{seed} and a \code{kd} marginally
 below that value returns a p-value below \code{alpha}, and marginally above it
 a p-value of at least \code{alpha}. It is computed without refitting, from the
